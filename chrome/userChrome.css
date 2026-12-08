@@ -1,0 +1,592 @@
+/* ============================================================
+   Roy / Firefox 161 and 162 — macOS
+   Adaptation of the "Firefox Browser UI Redesign" concept by
+   Emmanuel Roy (dribbble.com/shots/9122249) to the real chrome.
+
+   Pieces taken from the reference:
+     - horizontal tabs in the titlebar, nearly rectangular,
+       favicon + title + close, active one white with a hairline
+     - low navigation bar, loose icons with no box
+     - wide address bar, recessed and quiet background
+     - a single warm accent (Firefox orange) on the "+"
+     - pearl gray in light, graphite in dark
+
+   No official Mozilla support: Mozilla does not guarantee userChrome.css
+   across versions. Everything that depends on tokens is isolated in :root
+   so it can be readjusted after an update.
+   ============================================================ */
+
+@-moz-document url(chrome://browser/content/browser.xhtml) {
+  /* ------------------------------------------------------------
+     1. TOKENS — one place for heights, radii, colors
+     ------------------------------------------------------------ */
+  :root {
+    /* geometry */
+    --roy-tab-h: 26px;
+    --roy-tab-radius: 4px;
+    --roy-tab-gap: 2px;
+    --roy-navbar-h: 34px;
+    --roy-urlbar-h: 26px;
+    --roy-urlbar-radius: 8px;
+    /* the urlbar no longer stretches: fixed width, centered in the window.
+       --roy-urlbar-shift corrects the imbalance between the 3 buttons on the
+       left and the extensions on the right (measured, not guessed). */
+    --roy-urlbar-w: 560px;
+    --roy-urlbar-shift: 55px;
+    --roy-btn-box: 26px;
+    --roy-btn-radius: 6px;
+    --roy-light-gap: 10px;
+
+    /* vertical strip geometry: taller row than the horizontal tab
+       because there the text sits in a narrow column */
+    --roy-vrow-h: 30px;
+    --roy-vrow-radius: 6px;
+    --roy-vrow-gap: 2px;
+    --roy-vpad-x: 8px;
+    --roy-vpad-y: 6px;
+    --roy-sidebar-min: 236px;
+
+    /* palette: pearl gray / graphite */
+    --roy-bg: light-dark(#f1f1f3, #1e1e20);
+    --roy-bg-tab: light-dark(#ffffff, #2e2e31);
+    --roy-bg-hover: light-dark(rgba(0, 0, 0, 0.05), rgba(255, 255, 255, 0.07));
+    --roy-bg-active: light-dark(rgba(0, 0, 0, 0.075), rgba(255, 255, 255, 0.11));
+    --roy-field: light-dark(#e7e7ea, #17171a);
+    --roy-field-hover: light-dark(#e2e2e7, #1d1d21);
+    --roy-field-focus: light-dark(#ffffff, #26262a);
+    --roy-line: light-dark(rgba(0, 0, 0, 0.10), rgba(255, 255, 255, 0.09));
+    --roy-line-soft: light-dark(rgba(0, 0, 0, 0.06), rgba(255, 255, 255, 0.06));
+    --roy-fg: light-dark(#3b3b40, #d9d9de);
+    /* dim has to pass AA (4.5:1) on all three surfaces: bar #f1f1f3,
+       active tab #ffffff and recessed field #e7e7ea. The previous value
+       #78787f gave 3.55:1 on the field and 3.89 on the bar. */
+    --roy-fg-dim: light-dark(#5f5f66, #adadb5);
+    --roy-accent: #e2582b;
+    --roy-accent-soft: rgba(226, 88, 43, 0.16);
+    --roy-ring: rgba(226, 88, 43, 0.45);
+
+    /* short shadows: 1 px of contact, nothing more */
+    --roy-shadow-tab: 0 1px 1px light-dark(rgba(0, 0, 0, 0.07), rgba(0, 0, 0, 0.45));
+    --roy-shadow-btn: 0 1px 1px light-dark(rgba(0, 0, 0, 0.06), rgba(0, 0, 0, 0.4));
+    --roy-inset-hi: inset 0 1px 0 light-dark(rgba(255, 255, 255, 0.85), rgba(255, 255, 255, 0.06));
+    --roy-inset-lo: inset 0 1px 1px light-dark(rgba(0, 0, 0, 0.05), rgba(0, 0, 0, 0.3));
+  }
+
+  /* ------------------------------------------------------------
+     2. SURFACES
+     ------------------------------------------------------------ */
+  #navigator-toolbox {
+    background-color: var(--roy-bg) !important;
+    border-bottom: 1px solid var(--roy-line-soft) !important;
+    background-image: none !important;
+  }
+
+  #titlebar,
+  #TabsToolbar {
+    background-color: transparent !important;
+    background-image: none !important;
+  }
+
+  /* ------------------------------------------------------------
+     3. TABS — two geometries
+
+     Horizontal: low tab (26 px) in the titlebar, nearly rectangular.
+     Vertical:   30 px row in the sidebar, with 8 px of side breathing room
+                 and radius 6; a 26 px row flush to the edges reads as
+                 collapsed even when the total stays compact.
+     ------------------------------------------------------------ */
+  #tabbrowser-tabs {
+    --tab-border-radius: var(--roy-tab-radius);
+    --tab-block-margin: 0px;
+    --tab-margin-block-vertical: 0px;
+  }
+
+  /* --- 3a. horizontal --- */
+  #tabbrowser-tabs[orient="horizontal"] {
+    --tab-min-height: var(--roy-tab-h);
+    --tab-margin-inline-inner: 0px;
+    --tab-padding-inline: 8px;
+    --tabstrip-min-height: var(--roy-tab-h);
+    height: var(--roy-tab-h);
+    min-height: var(--roy-tab-h);
+    padding-inline: 0 !important;
+    margin-inline: 0 !important;
+  }
+
+  /* --- 3b. vertical --- */
+  #tabbrowser-tabs[orient="vertical"] {
+    --tab-min-height: var(--roy-vrow-h);
+    --tab-padding-inline-vertical: var(--roy-vpad-x);
+    height: auto;
+    min-height: 0;
+    padding: 0 !important;
+  }
+
+  #vertical-tabs {
+    padding: var(--roy-vpad-y) var(--roy-vpad-x) 10px !important;
+    row-gap: var(--roy-vrow-gap) !important;
+  }
+
+  /* the sidebar is never narrower than the width where the title stops wrapping */
+  #sidebar-container {
+    min-width: var(--roy-sidebar-min) !important;
+  }
+
+  #TabsToolbar:not([tabs-hidden]) {
+    min-height: var(--roy-tab-h) !important;
+    padding-inline: 0 !important;
+    padding-block: 0 !important;
+    margin-bottom: 0 !important;
+    -moz-window-dragging: drag;
+  }
+
+  /* the 40 px spacer between the traffic lights and the first tab is
+     redundant: the reference starts the tab almost flush to the controls */
+  .titlebar-spacer {
+    width: var(--roy-light-gap) !important;
+    min-width: var(--roy-light-gap) !important;
+  }
+
+  .tabbrowser-tab {
+    -moz-window-dragging: no-drag;
+    margin-block: 0 !important;
+  }
+
+  #tabbrowser-tabs[orient="horizontal"] .tabbrowser-tab {
+    padding-inline: var(--roy-tab-gap) !important;
+    max-height: var(--roy-tab-h) !important;
+    min-width: 54px;
+  }
+
+  #tabbrowser-tabs[orient="vertical"] .tabbrowser-tab {
+    padding-inline: 0 !important;
+    min-height: var(--roy-vrow-h) !important;
+    max-height: var(--roy-vrow-h) !important;
+  }
+
+  .tabbrowser-tab > .tab-stack > .tab-background {
+    border-radius: var(--roy-tab-radius) !important;
+    background: transparent !important;
+    background-image: none !important;
+    border: 1px solid transparent !important;
+    box-shadow: none !important;
+    margin-block: 1px !important;
+  }
+
+  #tabbrowser-tabs[orient="vertical"] .tabbrowser-tab > .tab-stack > .tab-background {
+    border-radius: var(--roy-vrow-radius) !important;
+    margin-block: 0 !important;
+  }
+
+  .tabbrowser-tab:not([selected]):hover > .tab-stack > .tab-background {
+    background: var(--roy-bg-hover) !important;
+    border-color: var(--roy-line-soft) !important;
+  }
+
+  .tabbrowser-tab[selected] > .tab-stack > .tab-background {
+    background: var(--roy-bg-tab) !important;
+    background-image: none !important;
+    border-color: var(--roy-line) !important;
+    box-shadow: var(--roy-shadow-tab) !important;
+  }
+
+  /* thin separator between inactive tabs: only makes sense horizontally */
+  #tabbrowser-tabs[orient="horizontal"] .tabbrowser-tab:not([selected]):not([visuallyselected]) + .tabbrowser-tab:not([selected])::before {
+    content: "";
+    display: block;
+    position: absolute;
+    inset-inline-start: 0;
+    inset-block: 6px;
+    width: 1px;
+    background: var(--roy-line-soft);
+  }
+
+  .tab-label {
+    color: var(--roy-fg) !important;
+    font-size: 11.5px !important;
+  }
+
+  #tabbrowser-tabs[orient="vertical"] .tab-label {
+    font-size: 12.5px !important;
+    padding-inline: 2px;
+  }
+
+  .tabbrowser-tab:not([selected]) .tab-label {
+    color: var(--roy-fg-dim) !important;
+  }
+
+  .tab-icon-image {
+    width: 14px !important;
+    height: 14px !important;
+  }
+
+  #tabbrowser-tabs[orient="vertical"] .tab-icon-image {
+    width: 16px !important;
+    height: 16px !important;
+  }
+
+  .tab-close-button {
+    flex: 0 0 auto !important;
+    width: 18px !important;
+    min-width: 18px !important;
+    height: 18px !important;
+    padding: 3px !important;
+    border-radius: 4px !important;
+    color: var(--roy-fg-dim) !important;
+  }
+
+  .tab-close-button:hover {
+    background: var(--roy-bg-active) !important;
+    color: var(--roy-fg) !important;
+  }
+
+  /* pinned tab: square and without text, in both orientations */
+  .tabbrowser-tab[pinned] {
+    min-width: var(--roy-tab-h) !important;
+    max-width: var(--roy-tab-h) !important;
+  }
+
+  #tabbrowser-tabs[orient="vertical"] .tabbrowser-tab[pinned] {
+    min-width: var(--roy-vrow-h) !important;
+    max-width: var(--roy-vrow-h) !important;
+  }
+
+  /* --- new tab --- */
+  #tabs-newtab-button,
+  #vertical-tabs-newtab-button {
+    --toolbarbutton-icon-fill: var(--roy-fg-dim);
+    opacity: 1 !important;
+    -moz-window-dragging: no-drag;
+  }
+
+  /* horizontal: 22 px square attached to the last tab */
+  #tabbrowser-tabs[orient="horizontal"] #tabs-newtab-button {
+    --toolbarbutton-inner-padding: 3px;
+    width: 22px !important;
+    min-width: 22px !important;
+    min-height: var(--roy-tab-h) !important;
+    max-height: var(--roy-tab-h) !important;
+    border-radius: var(--roy-tab-radius) !important;
+  }
+
+  /* the "+" svg icon does not paint with fill in this build: it is drawn as text */
+  #tabbrowser-tabs[orient="horizontal"] #tabs-newtab-button > .toolbarbutton-icon {
+    display: none !important;
+  }
+
+  #tabbrowser-tabs[orient="horizontal"] #tabs-newtab-button::after {
+    content: "+";
+    font-size: 15px;
+    line-height: 1;
+    color: var(--roy-fg-dim);
+  }
+
+  #tabbrowser-tabs[orient="horizontal"] #tabs-newtab-button:hover {
+    background: var(--roy-bg-hover) !important;
+  }
+
+  #tabbrowser-tabs[orient="horizontal"] #tabs-newtab-button:hover::after {
+    color: var(--roy-accent);
+  }
+
+  /* vertical: full 28 px row, aligned with the tab icons */
+  #tabbrowser-tabs[orient="vertical"] #tabs-newtab-button {
+    width: 100% !important;
+    min-width: 0 !important;
+    height: 28px !important;
+    min-height: 28px !important;
+    max-height: 28px !important;
+    margin-top: 4px !important;
+    padding-inline: 10px !important;
+    border-radius: var(--roy-vrow-radius) !important;
+    justify-content: flex-start !important;
+    gap: 8px;
+  }
+
+  #tabbrowser-tabs[orient="vertical"] #tabs-newtab-button > .toolbarbutton-icon {
+    width: 14px !important;
+    height: 14px !important;
+  }
+
+  #tabbrowser-tabs[orient="vertical"] #tabs-newtab-button > .toolbarbutton-text {
+    display: -moz-box !important;
+    font-size: 12px !important;
+    color: var(--roy-fg-dim) !important;
+  }
+
+  #tabbrowser-tabs[orient="vertical"] #tabs-newtab-button:hover {
+    background: var(--roy-bg-hover) !important;
+  }
+
+  /* the variant the strip ships with (only appears when tabs overflow) */
+  #vertical-tabs-newtab-button {
+    height: 28px !important;
+    min-height: 28px !important;
+    margin-top: 2px !important;
+    border-radius: var(--roy-vrow-radius) !important;
+    color: var(--roy-fg-dim) !important;
+    font-size: 12px !important;
+  }
+
+  #vertical-tabs-newtab-button:hover {
+    background: var(--roy-bg-hover) !important;
+    color: var(--roy-fg) !important;
+  }
+
+  /* ------------------------------------------------------------
+     4. NAVIGATION BAR — low, boxless icons
+     ------------------------------------------------------------ */
+  #nav-bar {
+    height: var(--roy-navbar-h) !important;
+    min-height: var(--roy-navbar-h) !important;
+    padding: 2px 8px !important;
+    background-color: transparent !important;
+    border-top: 0 !important;
+    border-bottom: 0 !important;
+    -moz-window-dragging: drag;
+  }
+
+  #nav-bar-customization-target {
+    gap: 1px;
+  }
+
+  /* the customization springs center the urlbar and leave a dead gap:
+     the reference wants it wide and flush to the buttons.
+     Note: in vertical mode the gap comes from a <toolbarspring id="vertical-spacer">,
+     not a <vertical-spacer> element, and flex stretches its width. */
+  #nav-bar [id^="customizableui-special-spring"],
+  #nav-bar #vertical-spacer {
+    display: none !important;
+  }
+
+  /* the list of all tabs is already in the sidebar: redundant in the bar */
+  #alltabs-button {
+    display: none !important;
+  }
+
+  /* noise the reference does not have: sidebar button and promos */
+  #sidebar-button,
+  #fire-button,
+  #ipprotection-button,
+  #smartwindow-ask-button,
+  .content-analysis-indicator {
+    display: none !important;
+  }
+
+  .toolbarbutton-1 {
+    --toolbarbutton-inner-padding: 5px;
+    /* in this build the icons come out with a lavender fill by default;
+       graphite is what the palette asks for and it raises contrast to 9:1 */
+    --toolbarbutton-icon-fill: var(--roy-fg);
+    -moz-window-dragging: no-drag;
+  }
+
+  .toolbarbutton-1 > .toolbarbutton-icon,
+  .toolbarbutton-1 > .toolbarbutton-badge-stack {
+    width: var(--roy-btn-box) !important;
+    height: var(--roy-btn-box) !important;
+    border-radius: var(--roy-btn-radius) !important;
+    background-image: none !important;
+    color: var(--roy-fg) !important;
+  }
+
+  /* short depth: only the top highlight at rest, shadow on hover */
+  #back-button > .toolbarbutton-icon,
+  #forward-button > .toolbarbutton-icon,
+  #reload-button > .toolbarbutton-icon,
+  #stop-button > .toolbarbutton-icon,
+  #home-button > .toolbarbutton-icon {
+    box-shadow: var(--roy-inset-hi) !important;
+  }
+
+  .toolbarbutton-1:not([disabled]):hover > .toolbarbutton-icon,
+  .toolbarbutton-1:not([disabled]):hover > .toolbarbutton-badge-stack {
+    background: var(--roy-bg-hover) !important;
+    box-shadow: var(--roy-inset-hi), var(--roy-shadow-btn) !important;
+  }
+
+  .toolbarbutton-1:not([disabled]):active > .toolbarbutton-icon,
+  .toolbarbutton-1[open] > .toolbarbutton-icon {
+    background: var(--roy-bg-active) !important;
+    box-shadow: var(--roy-inset-lo) !important;
+  }
+
+  .toolbarbutton-1:focus-visible > .toolbarbutton-icon {
+    box-shadow: 0 0 0 2px var(--roy-ring) !important;
+  }
+
+  .toolbarbutton-1[disabled] > .toolbarbutton-icon {
+    opacity: 0.4;
+  }
+
+  /* ------------------------------------------------------------
+     5. ADDRESS BAR — centered, fixed width, flat surface
+
+     The urlbar no longer takes the free width of the bar: it stays at
+     --roy-urlbar-w and centers itself with auto margins. The real center
+     of the window does not match the center of the free gap, because on
+     the left there are 3 buttons and on the right the extensions; the
+     offset is constant (it does not depend on the window width) and is
+     corrected with --roy-urlbar-shift, measured in the live instance.
+     ------------------------------------------------------------ */
+  #urlbar-container {
+    flex: 0 1 var(--roy-urlbar-w) !important;
+    width: var(--roy-urlbar-w) !important;
+    min-width: 180px !important;
+    max-width: var(--roy-urlbar-w) !important;
+    margin-inline: auto !important;
+    padding-inline: 0 !important;
+  }
+
+  /* The center of the free gap is not the center of the window: on the right
+     there are more buttons (extensions + menu) than on the left (back, forward,
+     reload). It is compensated by widening the left group with an invisible
+     margin, not with transform: the results dropdown is positioned with real
+     coordinates and a translate left it 55 px out of line. */
+  @media (min-width: 900px) {
+    #stop-reload-button {
+      margin-inline-end: calc(var(--roy-urlbar-shift) * 2) !important;
+    }
+  }
+
+  #urlbar,
+  #searchbar {
+    --urlbar-height: var(--roy-urlbar-h);
+    --urlbar-min-height: var(--roy-urlbar-h);
+    --urlbar-container-height: calc(var(--roy-urlbar-h) + 2px);
+  }
+
+  /* flat surface: no border, no inner bevel; only the tone changes */
+  #urlbar > .urlbar-background {
+    border-radius: var(--roy-urlbar-radius) !important;
+    background: var(--roy-field) !important;
+    background-image: none !important;
+    border: 0 !important;
+    box-shadow: none !important;
+  }
+
+  #urlbar:hover > .urlbar-background {
+    background: var(--roy-field-hover) !important;
+  }
+
+  /* focus: a warm halo of its own instead of the build's purple outline.
+     The 2 px ring cannot be overridden with a selector: it is drawn by
+     #urlbar-input-container inside the shadow root using these custom
+     properties, and a variable does cross the shadow boundary. */
+  #urlbar {
+    outline: none !important;
+    --urlbar-input-container-border: none !important;
+    --urlbar-input-container-outline-open: none !important;
+    --urlbar-input-container-outline-open-focused: none !important;
+    --toolbar-field-border-color-focus: transparent !important;
+  }
+
+  #urlbar-input {
+    outline: none !important;
+  }
+
+  #urlbar:is([focused], [open]) > .urlbar-background {
+    background: var(--roy-field-focus) !important;
+    box-shadow:
+      0 0 0 1px var(--roy-ring),
+      0 0 0 3px var(--roy-accent-soft) !important;
+  }
+
+  #urlbar-input,
+  .searchbar-textbox {
+    color: var(--roy-fg) !important;
+    font-size: 12.5px !important;
+  }
+
+  #urlbar-input::placeholder {
+    color: var(--roy-fg-dim) !important;
+  }
+
+  /* Engine switcher: the build paints it as a color logo inside a pill
+     (54 px wide, with a chevron), and it was the worst offender against the
+     palette and the text indent. It is hidden; the engine is switched by
+     typing "@" in the bar or in Settings > Search. Revert = delete this rule. */
+  .searchmode-switcher {
+    display: none !important;
+  }
+
+  /* vertical separator before the main menu, as in the reference */
+  #nav-bar > #PanelUI-button {
+    border-inline-start: 1px solid var(--roy-line-soft) !important;
+    padding-inline-start: 2px !important;
+    margin-inline-start: 2px !important;
+  }
+
+  /* ------------------------------------------------------------
+     6. BOOKMARKS BAR — compact when visible
+     ------------------------------------------------------------ */
+  #PersonalToolbar {
+    min-height: 24px !important;
+    max-height: 24px !important;
+    padding: 0 6px !important;
+    background-color: transparent !important;
+  }
+
+  #PersonalToolbar .toolbarbutton-1 > .toolbarbutton-icon {
+    width: 18px !important;
+    height: 18px !important;
+  }
+
+  /* ------------------------------------------------------------
+     7. PANELS, MENUS AND THE URL DROPDOWN
+     ------------------------------------------------------------ */
+  panelview,
+  #appMenu-popup,
+  #urlbar-results,
+  menupopup {
+    --panel-border-radius: 10px;
+    --panel-shadow: 0 6px 24px light-dark(rgba(0, 0, 0, 0.16), rgba(0, 0, 0, 0.6));
+  }
+
+  .subviewbutton {
+    min-height: 24px !important;
+    border-radius: 6px !important;
+  }
+
+  .subviewbutton:hover {
+    background-color: var(--roy-bg-hover) !important;
+  }
+
+  /* the dropdown's default shadow carries the build's violet tint */
+  #urlbar .urlbarView-background {
+    box-shadow: 0 8px 24px light-dark(rgba(0, 0, 0, 0.14), rgba(0, 0, 0, 0.55)) !important;
+    border-radius: 10px !important;
+  }
+
+  .urlbarView-row {
+    min-height: 26px !important;
+    border-radius: 5px !important;
+  }
+
+  .urlbarView-row[selected] {
+    background: var(--roy-bg-hover) !important;
+  }
+
+  /* ------------------------------------------------------------
+     8. WINDOW — macOS borders and corners
+     ------------------------------------------------------------ */
+  #browser {
+    background: var(--roy-bg) !important;
+  }
+
+  :root:not([inFullscreen], [sizemode="fullscreen"]) #navigator-toolbox {
+    border-top-left-radius: 10px;
+    border-top-right-radius: 10px;
+  }
+
+  /* loading state: thin warm progress line */
+  #navigator-toolbox::after {
+    background-color: var(--roy-accent) !important;
+    height: 2px !important;
+  }
+
+  /* fullscreen: give the chrome back on hover without odd shadows */
+  :root[inFullscreen] #navigator-toolbox {
+    box-shadow: 0 1px 0 var(--roy-line-soft);
+  }
+}

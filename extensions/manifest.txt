@@ -1,0 +1,17 @@
+# Extensions for the Firefox "Roy" profile.
+# Format: <addon-id> <TAB> <xpi-url> <TAB> <name>
+# The installer downloads each XPI into <profile>/extensions/<addon-id>.xpi
+# and lets Firefox adopt it on the next start (prefs user.js already set
+# extensions.autoDisableScopes / sideloadScopes to 0).
+# Lines starting with # are ignored. Delete lines you do not want.
+
+{b86e4813-687a-43e6-ab65-0bde4ab75758}	https://addons.mozilla.org/firefox/downloads/latest/localcdn-fork-of-decentraleyes/latest.xpi	LocalCDN
+{74145f27-f039-47ce-a470-a662b129930a}	https://addons.mozilla.org/firefox/downloads/latest/clearurls/latest.xpi	ClearURLs
+jid1-MnnxcxisBPnSXQ@jetpack	https://addons.mozilla.org/firefox/downloads/latest/privacy-badger17/latest.xpi	Privacy Badger
+CookieAutoDelete@kennydo.com	https://addons.mozilla.org/firefox/downloads/latest/cookie-autodelete/latest.xpi	Cookie AutoDelete
+sponsorBlocker@ajay.app	https://addons.mozilla.org/firefox/downloads/latest/sponsorblock/latest.xpi	SponsorBlock
+addon@darkreader.org	https://addons.mozilla.org/firefox/downloads/latest/darkreader/latest.xpi	Dark Reader
+
+# Optional: a password manager is deliberately not automated. If you want it,
+# uncomment the line and read extensions/README.md first.
+# {446900e4-71c2-419f-a6a7-df9c091e268b}	https://addons.mozilla.org/firefox/downloads/latest/bitwarden-password-manager/latest.xpi	Bitwarden

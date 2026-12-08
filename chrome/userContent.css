@@ -1,0 +1,12 @@
+/* Content: blank page and new tab in pearl gray / graphite,
+   so the jump between the chrome and the page is not noticeable. */
+
+@-moz-document url("about:blank"), url("about:newtab"), url("about:home") {
+  :root {
+    color-scheme: light dark;
+  }
+  html,
+  body {
+    background: light-dark(#f7f7f9, #17171a) !important;
+  }
+}
